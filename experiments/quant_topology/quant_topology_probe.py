@@ -14,8 +14,9 @@ import gc
 import json
 import math
 import os
+import re
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import torch
 import torch.nn as nn
@@ -199,10 +200,37 @@ class WeightRestorer:
 
         self.mode = "ram" if self.use_ram else "safetensors_disk"
         self.layer_prefix = prefix_filter
+        self.num_layers = 0
+        attn_elems = 0
+        total_elems = 0
+        for name, p in self.target_params:
+            m = re.search(r"layers\.(\d+)\.", name)
+            if m:
+                self.num_layers = max(self.num_layers, int(m.group(1)) + 1)
+            n = p.numel()
+            total_elems += n
+            if "down_proj" not in name and "gate_proj" not in name and "up_proj" not in name:
+                attn_elems += n
+        self.attn_frac = (attn_elems / total_elems) if total_elems > 0 else 0.2
 
     @torch.no_grad()
     def restore_and_quantize(self, bits: Optional[int], group_size: int = 128, keep_sw_frac: float = 0.0):
+        def _uniform(_l: int, _nl: int, comp: str):
+            if bits is None:
+                return ("bf16", 16, 0.0)
+            return ("rtn", bits, keep_sw_frac if comp == "down" else 0.0)
+
+        return self.restore_and_apply_policy(_uniform, group_size=group_size)
+
+    @torch.no_grad()
+    def restore_and_apply_policy(
+        self,
+        policy_fn: Callable[[int, int, str], Tuple[str, int, float]],
+        group_size: int = 128,
+    ) -> float:
         handles: Dict[str, object] = {}
+        total_elems = 0
+        total_bits = 0.0
         try:
             for name, param in self.target_params:
                 if self.use_ram:
@@ -214,15 +242,52 @@ class WeightRestorer:
                         handles[shard] = safe_open(shard, framework="pt", device="cpu")
                     w = handles[shard].get_tensor(key).to(device=param.device, dtype=param.dtype)
 
-                if bits is not None:
-                    w = quantize_group_rtn(w, bits=bits, group_size=group_size,
-                                           keep_sw_frac=(keep_sw_frac if "down_proj" in name else 0.0))
+                m = re.search(r"layers\.(\d+)\.", name)
+                lidx = int(m.group(1)) if m else 0
+                if "down_proj" in name:
+                    comp = "down"
+                elif "gate_proj" in name or "up_proj" in name:
+                    comp = "mlp_in"
+                else:
+                    comp = "attn"
+
+                mode, bits, sw_frac = policy_fn(lidx, self.num_layers, comp)
+                if mode == "bf16":
+                    b_per_p = 16.0
+                elif mode == "sparse_only":
+                    w = quantize_pure_sparse_bf16(w, keep_frac=sw_frac)
+                    b_per_p = sw_frac * 32.0  # 16b BF16 value + 16b sparse index
+                else:
+                    w = quantize_group_rtn(w, bits=bits, group_size=group_size, keep_sw_frac=sw_frac)
+                    b_per_p = float(bits) + (16.0 / float(group_size)) + (sw_frac * 32.0)
+
+                n = w.numel()
+                total_elems += n
+                total_bits += float(n) * b_per_p
                 param.data.copy_(w)
         finally:
             handles.clear()
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
             gc.collect()
+        return (total_bits / total_elems) if total_elems > 0 else 16.0
+
+
+@torch.no_grad()
+def quantize_pure_sparse_bf16(w: torch.Tensor, keep_frac: float) -> torch.Tensor:
+    """Keep only top `keep_frac` magnitude weights in exact BF16 and zero the rest (no RTN)."""
+    if keep_frac >= 1.0:
+        return w
+    if keep_frac <= 0.0:
+        return torch.zeros_like(w)
+    wf = w.to(torch.float32)
+    flat_abs = wf.abs().reshape(-1)
+    k = max(1, int(flat_abs.numel() * keep_frac))
+    if k >= flat_abs.numel():
+        return w
+    thresh = torch.kthvalue(flat_abs.cpu(), flat_abs.numel() - k + 1).values.to(wf.device)
+    out = torch.where(wf.abs() >= thresh, wf, torch.zeros_like(wf))
+    return out.to(w.dtype)
 
 
 @torch.no_grad()
@@ -400,6 +465,41 @@ def cosine_vec(a: torch.Tensor, b: torch.Tensor) -> float:
     return float(torch.dot(a, b).item() / (na * nb))
 
 
+def evaluate_regime(
+    model,
+    tok,
+    target_layer_mod: nn.Module,
+    sae: JumpReLUSAE,
+    device: torch.device,
+    all_prompts: List[str],
+    all_targets: List[str],
+    base_sae_vecs: List[torch.Tensor],
+) -> dict:
+    ppl, h_tok = evaluate_prose_shannon(model, tok, device)
+    q_sae_vecs, q_stats = evaluate_prompts_and_sae(
+        model, tok, target_layer_mod, sae, device, all_prompts, all_targets
+    )
+    n_tot = len(q_stats)
+    top1_acc = sum(s["top1_ok"] for s in q_stats) / n_tot
+    top5_acc = sum(s["top5_ok"] for s in q_stats) / n_tot
+    mean_tprob = sum(s["target_prob"] for s in q_stats) / n_tot
+    mean_hsem = sum(s["sem_entropy_bits"] for s in q_stats) / n_tot
+    mean_margin = sum(s["margin_logit"] for s in q_stats) / n_tot
+    cos_list = [cosine_vec(base_sae_vecs[i], q_sae_vecs[i]) for i in range(n_tot)]
+    jac50_list = [jaccard_set(base_sae_vecs[i], q_sae_vecs[i], top_k=50) for i in range(n_tot)]
+    return {
+        "prose_ppl": ppl,
+        "prose_tok_entropy_bits": h_tok,
+        "fact_top1_acc": top1_acc,
+        "fact_top5_acc": top5_acc,
+        "mean_target_prob": mean_tprob,
+        "mean_sem_entropy_bits": mean_hsem,
+        "mean_margin_logit": mean_margin,
+        "sae_cosine_vs_bf16": sum(cos_list) / n_tot,
+        "sae_top50_jaccard_vs_bf16": sum(jac50_list) / n_tot,
+    }
+
+
 def run_benchmark(args: argparse.Namespace) -> dict:
     device = pick_device(args.device)
     t_start = time.time()
@@ -526,44 +626,101 @@ def run_benchmark(args: argparse.Namespace) -> dict:
     print("-" * len(header))
 
     for idx, (label, bits, sw_frac) in enumerate(regimes):
-        if idx > 0:
-            restorer.restore_and_quantize(bits=bits, group_size=128, keep_sw_frac=sw_frac)
-        ppl, h_tok = evaluate_prose_shannon(model, tok, device)
-        q_sae_vecs, q_stats = evaluate_prompts_and_sae(
-            model, tok, target_layer_mod, sae, device, all_prompts, all_targets
+        eff_bits = 16.0 if idx == 0 else restorer.restore_and_quantize(
+            bits=bits, group_size=128, keep_sw_frac=sw_frac
         )
-
-        n_tot = len(q_stats)
-        top1_acc = sum(s["top1_ok"] for s in q_stats) / n_tot
-        top5_acc = sum(s["top5_ok"] for s in q_stats) / n_tot
-        mean_tprob = sum(s["target_prob"] for s in q_stats) / n_tot
-        mean_hsem = sum(s["sem_entropy_bits"] for s in q_stats) / n_tot
-        mean_margin = sum(s["margin_logit"] for s in q_stats) / n_tot
-
-        cos_list = [cosine_vec(base_sae_vecs[i], q_sae_vecs[i]) for i in range(n_tot)]
-        jac50_list = [jaccard_set(base_sae_vecs[i], q_sae_vecs[i], top_k=50) for i in range(n_tot)]
-        sae_cos = sum(cos_list) / n_tot
-        sae_jac50 = sum(jac50_list) / n_tot
-
+        m = evaluate_regime(model, tok, target_layer_mod, sae, device, all_prompts, all_targets, base_sae_vecs)
         row = {
             "regime": label,
             "bits": bits if bits is not None else 16,
+            "eff_bits_per_param": eff_bits,
             "keep_sw_frac": sw_frac,
-            "prose_ppl": ppl,
-            "prose_tok_entropy_bits": h_tok,
-            "fact_top1_acc": top1_acc,
-            "fact_top5_acc": top5_acc,
-            "mean_target_prob": mean_tprob,
-            "mean_sem_entropy_bits": mean_hsem,
-            "mean_margin_logit": mean_margin,
-            "sae_cosine_vs_bf16": sae_cos,
-            "sae_top50_jaccard_vs_bf16": sae_jac50,
+            **m,
         }
         exp2_rows.append(row)
         print(
-            f"{label:<14} | {ppl:9.2f} | {h_tok:8.3f} | "
-            f"{100*top1_acc:8.1f}% | {100*top5_acc:8.1f}% | {mean_tprob:8.3f} | "
-            f"{mean_hsem:8.3f} | {sae_cos:7.4f} | {sae_jac50:9.4f}"
+            f"{label:<14} | {m['prose_ppl']:9.2f} | {m['prose_tok_entropy_bits']:8.3f} | "
+            f"{100*m['fact_top1_acc']:8.1f}% | {100*m['fact_top5_acc']:8.1f}% | {m['mean_target_prob']:8.3f} | "
+            f"{m['mean_sem_entropy_bits']:8.3f} | {m['sae_cosine_vs_bf16']:7.4f} | {m['sae_top50_jaccard_vs_bf16']:9.4f}"
+        )
+
+    # ------------------------------------------------------------------
+    # Experiment 3: Equal-Bit-Budget Topology-Preserving Ablation (LEX Routing)
+    # ------------------------------------------------------------------
+    inv_attn_bits = 6 if restorer.attn_frac < 0.22 else 5
+
+    def _pol_u4(_l: int, _nl: int, _c: str):
+        return ("rtn", 4, 0.0)
+
+    def _pol_u3(_l: int, _nl: int, _c: str):
+        return ("rtn", 3, 0.0)
+
+    def _pol_pure_sparse_down(_l: int, _nl: int, comp: str):
+        if comp == "down":
+            return ("sparse_only", 0, 0.10)
+        return ("rtn", 4, 0.0)
+
+    def _pol_topo_4b(lidx: int, nlayers: int, comp: str):
+        if comp == "down":
+            return ("rtn", 5, 0.015)
+        if comp == "mlp_in":
+            in_mid = (nlayers // 4) <= lidx < ((3 * nlayers) // 4)
+            return ("rtn", 4 if in_mid else 3, 0.0)
+        return ("rtn", 3, 0.0)
+
+    def _pol_down_route(_l: int, _nl: int, comp: str):
+        if comp == "down":
+            return ("rtn", 5, 0.015)
+        if comp == "attn":
+            return ("rtn", 4, 0.0)
+        return ("rtn", 3, 0.0)
+
+    def _pol_topo_36b(_l: int, _nl: int, comp: str):
+        if comp == "down":
+            return ("rtn", 4, 0.015)
+        return ("rtn", 3, 0.0)
+
+    def _pol_invert_ctrl(lidx: int, nlayers: int, comp: str):
+        if comp == "attn":
+            return ("rtn", inv_attn_bits, 0.015)
+        if comp == "mlp_in":
+            in_mid = (nlayers // 4) <= lidx < ((3 * nlayers) // 4)
+            return ("rtn", 4 if in_mid else 3, 0.0)
+        return ("rtn", 3, 0.0)
+
+    ablation_policies = [
+        ("Uniform INT4", _pol_u4),
+        ("Uniform INT3", _pol_u3),
+        ("LEX-PureSparseDown10", _pol_pure_sparse_down),
+        ("LEX-TopoRoute(<4b)", _pol_topo_4b),
+        ("LEX-DownRoute(<4.1b)", _pol_down_route),
+        ("LEX-TopoRoute(<3.6b)", _pol_topo_36b),
+        ("LEX-InvertCtrl(<4.1b)", _pol_invert_ctrl),
+    ]
+
+    exp3_rows = []
+    print("\n=== EXPERIMENT 3: Equal-Bit-Budget LEX Topology-Preserving Ablation ===")
+    hdr3 = (
+        f"{'Policy':<21} | {'EffBits':>7} | {'Prose PPL':>9} | {'H_tok(b)':>8} | "
+        f"{'Fact Top1':>9} | {'Fact Top5':>9} | {'Tgt Prob':>8} | "
+        f"{'H_sem(b)':>8} | {'SAE Cos':>7} | {'SAE Jac50':>9}"
+    )
+    print(hdr3)
+    print("-" * len(hdr3))
+
+    for label, pol_fn in ablation_policies:
+        eff_bits = restorer.restore_and_apply_policy(pol_fn, group_size=128)
+        m = evaluate_regime(model, tok, target_layer_mod, sae, device, all_prompts, all_targets, base_sae_vecs)
+        row = {
+            "policy": label,
+            "eff_bits_per_param": eff_bits,
+            **m,
+        }
+        exp3_rows.append(row)
+        print(
+            f"{label:<21} | {eff_bits:7.3f} | {m['prose_ppl']:9.2f} | {m['prose_tok_entropy_bits']:8.3f} | "
+            f"{100*m['fact_top1_acc']:8.1f}% | {100*m['fact_top5_acc']:8.1f}% | {m['mean_target_prob']:8.3f} | "
+            f"{m['mean_sem_entropy_bits']:8.3f} | {m['sae_cosine_vs_bf16']:7.4f} | {m['sae_top50_jaccard_vs_bf16']:9.4f}"
         )
 
     elapsed = time.time() - t_start
@@ -577,6 +734,7 @@ def run_benchmark(args: argparse.Namespace) -> dict:
         "elapsed_sec": elapsed,
         "experiment_1_routing_topology": exp1,
         "experiment_2_quantization_bifurcation": exp2_rows,
+        "experiment_3_equal_bit_ablation": exp3_rows,
     }
     if args.out_json:
         os.makedirs(os.path.dirname(os.path.abspath(args.out_json)), exist_ok=True)

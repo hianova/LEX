@@ -5,7 +5,7 @@
   "sae_file": "resid_post/layer_12_width_16k_l0_medium/params.safetensors",
   "probed_layer": 12,
   "device": "mps",
-  "elapsed_sec": 33.588321924209595,
+  "elapsed_sec": 60.82459902763367,
   "experiment_1_routing_topology": {
     "sae_mean_l0": 79.13888888888889,
     "sae_config_l0": 60,
@@ -23,6 +23,7 @@
     {
       "regime": "BF16",
       "bits": 16,
+      "eff_bits_per_param": 16.0,
       "keep_sw_frac": 0.0,
       "prose_ppl": 292.232666015625,
       "prose_tok_entropy_bits": 5.668118000030518,
@@ -37,6 +38,7 @@
     {
       "regime": "INT8",
       "bits": 8,
+      "eff_bits_per_param": 8.125,
       "keep_sw_frac": 0.0,
       "prose_ppl": 290.71038818359375,
       "prose_tok_entropy_bits": 5.6976776123046875,
@@ -51,6 +53,7 @@
     {
       "regime": "INT4",
       "bits": 4,
+      "eff_bits_per_param": 4.125,
       "keep_sw_frac": 0.0,
       "prose_ppl": 466.33050537109375,
       "prose_tok_entropy_bits": 6.597249984741211,
@@ -65,6 +68,7 @@
     {
       "regime": "INT3",
       "bits": 3,
+      "eff_bits_per_param": 3.125,
       "keep_sw_frac": 0.0,
       "prose_ppl": 240002.78125,
       "prose_tok_entropy_bits": 5.615983963012695,
@@ -79,6 +83,7 @@
     {
       "regime": "INT3+SW(0.1%)",
       "bits": 3,
+      "eff_bits_per_param": 3.1325294117647062,
       "keep_sw_frac": 0.001,
       "prose_ppl": 229016.1875,
       "prose_tok_entropy_bits": 5.607726097106934,
@@ -93,6 +98,7 @@
     {
       "regime": "INT2",
       "bits": 2,
+      "eff_bits_per_param": 2.125,
       "keep_sw_frac": 0.0,
       "prose_ppl": 1991262339072.0,
       "prose_tok_entropy_bits": 3.3748433589935303,
@@ -107,6 +113,7 @@
     {
       "regime": "INT2+SW(0.1%)",
       "bits": 2,
+      "eff_bits_per_param": 2.132529411764706,
       "keep_sw_frac": 0.001,
       "prose_ppl": 3158325329920.0,
       "prose_tok_entropy_bits": 3.4321529865264893,
@@ -117,6 +124,99 @@
       "mean_margin_logit": -24.866211024397572,
       "sae_cosine_vs_bf16": 0.09836256352544634,
       "sae_top50_jaccard_vs_bf16": 0.046874228483885484
+    }
+  ],
+  "experiment_3_equal_bit_ablation": [
+    {
+      "policy": "Uniform INT4",
+      "eff_bits_per_param": 4.125,
+      "prose_ppl": 466.33050537109375,
+      "prose_tok_entropy_bits": 6.597249984741211,
+      "fact_top1_acc": 0.4444444444444444,
+      "fact_top5_acc": 0.6111111111111112,
+      "mean_target_prob": 0.2605655666178872,
+      "mean_sem_entropy_bits": 3.295329773334493,
+      "mean_margin_logit": -0.6475694394773908,
+      "sae_cosine_vs_bf16": 0.8497690810534879,
+      "sae_top50_jaccard_vs_bf16": 0.5337237255883622
+    },
+    {
+      "policy": "Uniform INT3",
+      "eff_bits_per_param": 3.125,
+      "prose_ppl": 240002.78125,
+      "prose_tok_entropy_bits": 5.615983963012695,
+      "fact_top1_acc": 0.0,
+      "fact_top5_acc": 0.027777777777777776,
+      "mean_target_prob": 0.002913678081465953,
+      "mean_sem_entropy_bits": 3.5927469653004147,
+      "mean_margin_logit": -7.791232738229963,
+      "sae_cosine_vs_bf16": 0.46393245199520755,
+      "sae_top50_jaccard_vs_bf16": 0.18761724314879225
+    },
+    {
+      "policy": "LEX-PureSparseDown10",
+      "eff_bits_per_param": 3.9073529411764705,
+      "prose_ppl": 62397112320.0,
+      "prose_tok_entropy_bits": 3.1327686309814453,
+      "fact_top1_acc": 0.0,
+      "fact_top5_acc": 0.0,
+      "mean_target_prob": 0.0003089435551349721,
+      "mean_sem_entropy_bits": 2.6671975847839735,
+      "mean_margin_logit": -21.735711022176677,
+      "sae_cosine_vs_bf16": 0.11023328552737255,
+      "sae_top50_jaccard_vs_bf16": 0.03723794158478903
+    },
+    {
+      "policy": "LEX-TopoRoute(<4b)",
+      "eff_bits_per_param": 3.943823529411766,
+      "prose_ppl": 4794.8828125,
+      "prose_tok_entropy_bits": 7.19549036026001,
+      "fact_top1_acc": 0.027777777777777776,
+      "fact_top5_acc": 0.2222222222222222,
+      "mean_target_prob": 0.055372980441847734,
+      "mean_sem_entropy_bits": 3.6552225835339747,
+      "mean_margin_logit": -4.7578125,
+      "sae_cosine_vs_bf16": 0.6296921762688149,
+      "sae_top50_jaccard_vs_bf16": 0.2939344329576252
+    },
+    {
+      "policy": "LEX-DownRoute(<4.1b)",
+      "eff_bits_per_param": 4.002647058823531,
+      "prose_ppl": 2140.375244140625,
+      "prose_tok_entropy_bits": 7.605207443237305,
+      "fact_top1_acc": 0.3611111111111111,
+      "fact_top5_acc": 0.3888888888888889,
+      "mean_target_prob": 0.14631678483212418,
+      "mean_sem_entropy_bits": 3.68515135051221,
+      "mean_margin_logit": -2.1059027846074767,
+      "sae_cosine_vs_bf16": 0.6964329063022175,
+      "sae_top50_jaccard_vs_bf16": 0.3777581545175155
+    },
+    {
+      "policy": "LEX-TopoRoute(<3.6b)",
+      "eff_bits_per_param": 3.473235294117648,
+      "prose_ppl": 14622.068359375,
+      "prose_tok_entropy_bits": 6.4762725830078125,
+      "fact_top1_acc": 0.027777777777777776,
+      "fact_top5_acc": 0.1388888888888889,
+      "mean_target_prob": 0.026211161216174735,
+      "mean_sem_entropy_bits": 3.506552909569411,
+      "mean_margin_logit": -6.483072907974322,
+      "sae_cosine_vs_bf16": 0.5174011532476284,
+      "sae_top50_jaccard_vs_bf16": 0.2172541859734329
+    },
+    {
+      "policy": "LEX-InvertCtrl(<4.1b)",
+      "eff_bits_per_param": 4.089705882352941,
+      "prose_ppl": 2628.08837890625,
+      "prose_tok_entropy_bits": 6.041706562042236,
+      "fact_top1_acc": 0.1111111111111111,
+      "fact_top5_acc": 0.3055555555555556,
+      "mean_target_prob": 0.057489472825211316,
+      "mean_sem_entropy_bits": 4.006903855930364,
+      "mean_margin_logit": -2.760416660043928,
+      "sae_cosine_vs_bf16": 0.7098841288465397,
+      "sae_top50_jaccard_vs_bf16": 0.3721304575879453
     }
   ]
 }
