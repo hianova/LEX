@@ -1,0 +1,7 @@
+/target/
+/build/
+.DS_Store
+*.flwa
+__pycache__/
+*.pyc
+.pytest_cache/

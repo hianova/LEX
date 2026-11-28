@@ -1,0 +1,15 @@
+module lex_slip_kernel_b
+mult linear
+flags 1
+input dx_abs 64
+input dy_abs 64
+dy2:64 = SQR_FXP dy_abs 16 16
+dx2:64 = SQR_FXP dx_abs 16 16
+d2:64 = ADD dy2 dx2
+scale:64 = CONST 364
+raw_bits:64 = MUL_FXP scale d2 16 16 16
+max_bits:64 = CONST 655360
+diff:64 = SUB raw_bits max_bits
+is_lt:1 = SLICE diff 63
+out_bits:64 = SEL is_lt max_bits raw_bits
+output out_bits

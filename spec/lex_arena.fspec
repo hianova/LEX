@@ -1,0 +1,37 @@
+# LEX-on-FLOW v2 freestanding 64B-aligned Arena Schema (PPM-D + Time Scars)
+arena 2733 lex_flow_arena LEX_FLOW_ARENA_H lex_cell64_t lex_arena_map_t lex_arena_t
+
+layout hdr lex_hdr_cell_t
+  field magic_u32 0 u32 1
+  field version_u32 32 u32 1
+  field schema_hash 64 u64 1
+  field ppm_node_count 128 u32 1
+  field ppm_root_sum 160 u32 1
+  field ppm_total_bytes 192 u32 1
+  field time_unit_count 224 u32 1
+  field time_tick 256 u32 1
+  field time_scar_count 288 u32 1
+  field time_phase_shifts 320 u32 1
+  field time_jsd_i32 352 i32 1
+  field decoded_tokens 384 u32 1
+  field total_chars 416 u32 1
+  field saved_keystrokes 448 u32 1
+  field flags_u32 480 u32 1
+
+layout geom lex_geom_cell_t
+  field key_ch 0 u8 30
+  field pad_u8 240 u8 2
+  field name_ch 256 u8 24
+  field pad_tail 448 u64 1
+
+layout scar lex_scar_cell_t
+  field surface 0 u8 32
+  field bopo_keys 256 u8 24
+  field count_u32 448 u32 1
+  field ctx_mask_u32 480 u32 1
+
+region hdr 0 1 hdr LEX_SLOT_HDR -
+region geom 1 1 geom LEX_SLOT_GEOM -
+region bigrams 2 43 - LEX_SLOT_BIGRAMS LEX_BIGRAM_CELLS
+region ppm_nodes 45 2560 - LEX_SLOT_PPM_NODES LEX_PPM_NODE_CELLS
+region time_scars 2605 128 scar LEX_SLOT_TIME_SCARS LEX_TIME_SCAR_CELLS

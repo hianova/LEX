@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LEX v2.1 — SOUND x Time Evolutionary NLP &amp; Keyboard Lab</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-hi: #182134;
+      --border: #25324a;
+      --text: #e7edf7;
+      --muted: #8b9bb7;
+      --accent: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: radial-gradient(circle at top right, #13223a 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 18px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 12px;
+    }
+    .brand h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.04em; }
+    .brand p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      font-family: var(--mono); font-size: 0.75rem; padding: 4px 9px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--panel-hi);
+      color: var(--accent);
+    }
+    .badge.ok { color: var(--emerald); border-color: rgba(52,211,153,0.4); }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;
+    }
+    .stat {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .stat .k { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat .v { font-family: var(--mono); font-size: 1.15rem; font-weight: 700; margin-top: 2px; color: var(--text); }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input[type="text"] {
+      flex: 1 1 360px; font-family: var(--mono); font-size: 1rem; padding: 11px 14px;
+      background: #080c13; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      font-family: var(--sans); font-size: 0.84rem; font-weight: 600;
+      padding: 9px 13px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-hi); color: var(--text); cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button.primary { background: rgba(56,189,248,0.16); border-color: var(--accent); color: var(--accent); }
+    button.warn { background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.5); color: var(--amber); }
+    .decoded-box {
+      margin-top: 12px; padding: 12px 14px; background: #080c13;
+      border: 1px solid var(--border); border-radius: 8px;
+      font-family: var(--mono); font-size: 1.15rem; min-height: 46px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .decoded-text { color: var(--emerald); word-break: break-word; }
+    .kb-wrap {
+      display: flex; flex-direction: column; gap: 7px; align-items: center; padding: 10px 4px;
+      user-select: none;
+    }
+    .kb-row { display: flex; gap: 6px; }
+    .kb-row.r1 { margin-left: 18px; }
+    .kb-row.r2 { margin-left: 42px; }
+    .key {
+      position: relative; width: 62px; height: 58px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f1624;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 5px 7px; cursor: pointer; transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+    .key:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .key-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .key-ch { font-family: var(--mono); font-size: 1.05rem; font-weight: 700; text-transform: uppercase; }
+    .key-bopo { font-size: 0.72rem; color: var(--amber); }
+    .key-prob { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
+    .key-bar {
+      position: absolute; inset: 0; border-radius: 7px; pointer-events: none;
+      border: 2px solid transparent; transition: border-color 0.15s ease;
+    }
+    .spacebar {
+      width: 310px; height: 42px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f1624; display: flex; align-items: center; justify-content: center;
+      gap: 10px; cursor: pointer; font-family: var(--mono); font-size: 0.82rem; color: var(--muted);
+    }
+    .two-col { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } .key { width: 48px; height: 50px; } }
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.78rem; }
+    th, td { text-align: left; padding: 6px 7px; border-bottom: 1px solid rgba(37,50,74,0.65); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; }
+    .pill {
+      display: inline-block; padding: 1px 6px; border-radius: 5px; font-size: 0.68rem;
+      border: 1px solid var(--border);
+    }
+    .pill.zh { color: var(--amber); border-color: rgba(251,191,36,0.45); }
+    .pill.en { color: var(--accent); border-color: rgba(56,189,248,0.45); }
+    .pill.oov { color: var(--rose); border-color: rgba(251,113,133,0.45); }
+    .layout-grid { display: grid; gap: 8px; margin-top: 10px; }
+    .layout-mini {
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #0a0f18;
+      font-family: var(--mono); font-size: 0.78rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>LEX v2.1 — SOUND x Time Evolutionary Language Lab</h1>
+        <p>Zero Hardcoded Phrases: Unit-JSD &amp; Probes + Topic-Fiber Cech Sheaf H&sup1;(G, Z&sub4;) + FLOW Pure-GPR (`lex_core.wasm`)</p>
+      </div>
+      <div class="badges">
+        <span id="wasm-status" class="badge">Loading lex_core.wasm...</span>
+        <span class="badge">Topic-Fiber H1</span>
+        <span class="badge">Unit-JSD + Probes</span>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Decode Latency</div><div id="st-lat" class="v">-- us</div></div>
+      <div class="stat"><div class="k">Online PPM-D BPC</div><div id="st-bpc" class="v">-- b/ch</div></div>
+      <div class="stat"><div class="k">SOUND B4 / H1 / Topic</div><div id="st-sound" class="v">--</div></div>
+      <div class="stat"><div class="k">Time Scars / Imp</div><div id="st-scars" class="v">--</div></div>
+      <div class="stat"><div class="k">Unit JSD / Shifts</div><div id="st-jsd" class="v">--</div></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <input id="raw-input" type="text" value="su3cl3 gti cmomit" placeholder="輸入純英文、程式指令或大千注音（免切換），例如：su3cl3 gti cmomit" />
+        <button id="btn-slip" class="warn" title="將部分英文字元隨機偏移到相鄰按鍵，展示高斯通道 + Viterbi 自動糾錯">10% Finger Slip</button>
+        <button id="btn-clear">Clear</button>
+      </div>
+      <div class="row" style="margin-top:9px;">
+        <span style="font-size:0.78rem;color:var(--muted);">Presets:</span>
+        <button class="preset" data-val="su3cl3 gti cmomit">Zero-Switch: su3cl3 gti cmomit</button>
+        <button class="preset" data-val="2u04sl3 u03nj04z83 viterib">Evolved Scars: 2u04sl3 u03nj04z83 viterib</button>
+        <button class="preset" data-val="d9z8 d9 57">Compositional+Vendler: d9z8 d9 57</button>
+        <button class="preset" data-val="u03 57 ru04q06">Valid Aspect: u03 57 ru04q06</button>
+        <label style="margin-left:auto;font-size:0.8rem;color:var(--muted);display:flex;align-items:center;gap:6px;">
+          <input id="chk-learn" type="checkbox" checked /> Online Causal Learn
+        </label>
+      </div>
+      <div class="decoded-box">
+        <span class="decoded-text" id="decoded-out">...</span>
+        <span style="font-size:0.75rem;color:var(--muted);">SOUND Glued + Time Evolved</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+        <strong>Live Next-Key Heatmap &amp; Adaptive Hitbox Capture Radius</strong>
+        <span style="font-size:0.78rem;color:var(--muted);">按鍵高亮 = PPM-D 條件機率 P(next | ctx)；邊框放大 = Bayes Adaptive Hitbox 先驗增益</span>
+      </div>
+      <div id="keyboard" class="kb-wrap"></div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <strong>Viterbi Lattice (B4 + Time Phase)</strong>
+          <span style="font-size:0.76rem;color:var(--muted);">Total = LM_bits + Slip_bits</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Raw</th><th>Candidate</th><th>Mode</th><th>B4</th><th>Phase</th><th>Probe</th><th>LM</th><th>Slip</th><th>Tot</th></tr>
+            </thead>
+            <tbody id="lattice-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <strong>Layout Ergonomics &amp; SEARU Optimizer</strong>
+          <button id="btn-opt" class="primary">Run FLOW SA (10k steps)</button>
+        </div>
+        <p style="font-size:0.78rem;color:var(--muted);margin:6px 0 8px;">
+          Pure-GPR SplitMix64 / SEARU 模擬退火：同時最小化同指連擊 (SFB)、跨越連擊與生物力學代價。
+        </p>
+        <div id="layout-results" class="layout-grid"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <strong>Blank-Slate Blind A/B Homophone Disambiguation (Pure Freq/PPM vs SOUND x Time)</strong>
+        <button id="btn-disambig" class="primary">Run Blind A/B Bench</button>
+      </div>
+      <div id="disambig-summary" style="font-family:var(--mono);font-size:0.82rem;color:var(--muted);margin-bottom:8px;">--</div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Prompt</th><th>Expected</th><th>Engine A (Freq/PPM)</th><th>Engine B (SOUND x Time)</th><th>H1 Caught</th><th>Aspect (G/B)</th></tr>
+          </thead>
+          <tbody id="disambig-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

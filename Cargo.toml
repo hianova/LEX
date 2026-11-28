@@ -1,0 +1,19 @@
+[package]
+name = "lex"
+version = "0.1.0"
+edition = "2021"
+description = "Sub-millisecond offline NLP & keyboard decoding engine: pure C17 algorithms + zero-dependency Rust application layer"
+license = "MIT"
+build = "build.rs"
+
+[[bin]]
+name = "lex"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"
