@@ -70,7 +70,9 @@ fn main() {
     for h in [
         flow_core.join("flow.h"),
         flow_core.join("searu.h"),
+        flow_core.join("flow_schema_rt.h"),
         flow_sdk.join("flow_wire_pack.h"),
+        flow_sdk.join("flow_lat4_holonomy_ring0.h"),
     ] {
         println!("cargo:rerun-if-changed={}", h.display());
         assert!(h.exists(), "required FLOW header missing: {}", h.display());

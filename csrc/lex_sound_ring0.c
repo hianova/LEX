@@ -1,18 +1,13 @@
 /* SPDX-License-Identifier: MIT */
 #include "lex_sound.h"
 #include "lex_flow_sound_b4.h"
+#include "flow_lat4_holonomy_ring0.h"
 
 /* Pure-GPR Ring-0 Synchronic Semantics (`SOUND v3.0.0` aligned):
  * zero libc, zero FPU/SIMD, zero division, zero indirect calls, zero NSW UB. */
 
 uint8_t lex_sound_b4_not(uint8_t a) {
-    static const uint8_t kNotTbl[4] = {
-        (uint8_t)LEX_B4_BOT,
-        (uint8_t)LEX_B4_TRUE,
-        (uint8_t)LEX_B4_FALSE,
-        (uint8_t)LEX_B4_TOP
-    };
-    return kNotTbl[a & 3u];
+    return flow_lat4_flip(a);
 }
 
 uint8_t lex_sound_b4_kjoin(uint8_t a, uint8_t b) {
@@ -235,9 +230,20 @@ int lex_sound_selftest(void) {
     if (lex_sound_b4_kjoin((uint8_t)LEX_B4_TRUE, (uint8_t)LEX_B4_FALSE) != (uint8_t)LEX_B4_TOP) return 3;
     if (lex_sound_b4_kjoin((uint8_t)LEX_B4_BOT, (uint8_t)LEX_B4_TRUE) != (uint8_t)LEX_B4_TRUE) return 4;
 
-    /* 2. Verify Z4 Cech Sheaf H^1 holonomy via FLOW FIR kernel */
+    /* 2. Verify Z4 Cech Sheaf H^1 holonomy via FLOW FIR kernel and FLOW SDK parity */
     if (lex_sound_sheaf_holonomy_z4(1u, 1u, 2u) != 0u) return 5; /* Exact coboundary H^1=0 */
     if (lex_sound_sheaf_holonomy_z4(1u, 1u, 0u) == 0u) return 6; /* Non-zero closed-loop obstruction */
+    for (uint8_t a = 0u; a < 4u; ++a) {
+        if (lex_sound_b4_not(a) != flow_lat4_flip(a)) return 12;
+        for (uint8_t b = 0u; b < 4u; ++b) {
+            if (lex_sound_b4_kjoin(a, b) != flow_lat4_join_k(a, b)) return 13;
+            for (uint8_t c = 0u; c < 4u; ++c) {
+                if (lex_sound_sheaf_holonomy_z4(a, b, c) != flow_z4_path_defect3(a, b, c)) {
+                    return 14;
+                }
+            }
+        }
+    }
 
     /* 3. Verify Vendler Aspect firewall: ACHIEVEMENT + IMPERF must be FALSE, + TELIC TRUE */
     uint8_t roles_bad[2]  = { (uint8_t)LEX_ROLE_VERB, (uint8_t)LEX_ROLE_ASPECT_IMPERF };

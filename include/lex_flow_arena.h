@@ -3,41 +3,11 @@
 #define LEX_FLOW_ARENA_H
 
 #include "flow.h"
+#include "flow_schema_rt.h"
 #include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#ifndef FLOW_SCHEMA_ALIGN64
-#if defined(_MSC_VER)
-#define FLOW_SCHEMA_ALIGN64 __declspec(align(64))
-#else
-#define FLOW_SCHEMA_ALIGN64 __attribute__((aligned(64)))
-#endif
-#if defined(__cplusplus)
-#define FLOW_SCHEMA_STATIC_ASSERT(cond, msg) static_assert((cond), msg)
-#define FLOW_SCHEMA_STATIC_ASSERT64(T) static_assert(sizeof(T) == 64U, #T " must be 64B"); static_assert(alignof(T) == 64U, #T " must be 64B aligned")
-#else
-#define FLOW_SCHEMA_STATIC_ASSERT(cond, msg) _Static_assert((cond), msg)
-#define FLOW_SCHEMA_STATIC_ASSERT64(T) _Static_assert(sizeof(T) == 64U, #T " must be 64B"); _Static_assert(_Alignof(T) == 64U, #T " must be 64B aligned")
-#endif
-static inline char flow_schema__u8_to_cchar(uint8_t u) {
-#if CHAR_MIN < 0
-  return (u <= (uint8_t)CHAR_MAX) ? (char)u : (char)(-(int32_t)((uint8_t)(~u)) - INT32_C(1));
-#else
-  return (char)u;
-#endif
-}
-static inline int16_t flow_schema__u16_to_i16(uint16_t u) {
-  return (u <= (uint16_t)INT16_MAX) ? (int16_t)u : (int16_t)(-(int32_t)((uint16_t)(~u)) - INT32_C(1));
-}
-static inline int32_t flow_schema__u32_to_i32(uint32_t u) {
-  return (u <= (uint32_t)INT32_MAX) ? (int32_t)u : -(int32_t)(~u) - INT32_C(1);
-}
-static inline int64_t flow_schema__u64_to_i64(uint64_t u) {
-  return (u <= (uint64_t)INT64_MAX) ? (int64_t)u : -(int64_t)(~u) - INT64_C(1);
-}
-#endif /* FLOW_SCHEMA_ALIGN64 */
 
 #ifdef __cplusplus
 extern "C" {
@@ -147,123 +117,31 @@ FLOW_SCHEMA_STATIC_ASSERT64(lex_geom_cell_t);
 static inline void lex_flow_arena_geom_pack(flow_cell out_cell, const lex_geom_cell_t *in) {
   for (size_t i = 0U; i < 8U; ++i) { out_cell[i] = UINT64_C(0); }
   if (!in) { return; }
-  out_cell[0] |= ((uint64_t)in->key_ch[0]);
-  out_cell[0] |= ((uint64_t)in->key_ch[1]) << 8U;
-  out_cell[0] |= ((uint64_t)in->key_ch[2]) << 16U;
-  out_cell[0] |= ((uint64_t)in->key_ch[3]) << 24U;
-  out_cell[0] |= ((uint64_t)in->key_ch[4]) << 32U;
-  out_cell[0] |= ((uint64_t)in->key_ch[5]) << 40U;
-  out_cell[0] |= ((uint64_t)in->key_ch[6]) << 48U;
-  out_cell[0] |= ((uint64_t)in->key_ch[7]) << 56U;
-  out_cell[1] |= ((uint64_t)in->key_ch[8]);
-  out_cell[1] |= ((uint64_t)in->key_ch[9]) << 8U;
-  out_cell[1] |= ((uint64_t)in->key_ch[10]) << 16U;
-  out_cell[1] |= ((uint64_t)in->key_ch[11]) << 24U;
-  out_cell[1] |= ((uint64_t)in->key_ch[12]) << 32U;
-  out_cell[1] |= ((uint64_t)in->key_ch[13]) << 40U;
-  out_cell[1] |= ((uint64_t)in->key_ch[14]) << 48U;
-  out_cell[1] |= ((uint64_t)in->key_ch[15]) << 56U;
-  out_cell[2] |= ((uint64_t)in->key_ch[16]);
-  out_cell[2] |= ((uint64_t)in->key_ch[17]) << 8U;
-  out_cell[2] |= ((uint64_t)in->key_ch[18]) << 16U;
-  out_cell[2] |= ((uint64_t)in->key_ch[19]) << 24U;
-  out_cell[2] |= ((uint64_t)in->key_ch[20]) << 32U;
-  out_cell[2] |= ((uint64_t)in->key_ch[21]) << 40U;
-  out_cell[2] |= ((uint64_t)in->key_ch[22]) << 48U;
-  out_cell[2] |= ((uint64_t)in->key_ch[23]) << 56U;
-  out_cell[3] |= ((uint64_t)in->key_ch[24]);
-  out_cell[3] |= ((uint64_t)in->key_ch[25]) << 8U;
-  out_cell[3] |= ((uint64_t)in->key_ch[26]) << 16U;
-  out_cell[3] |= ((uint64_t)in->key_ch[27]) << 24U;
-  out_cell[3] |= ((uint64_t)in->key_ch[28]) << 32U;
-  out_cell[3] |= ((uint64_t)in->key_ch[29]) << 40U;
+  for (size_t k = 0U; k < 30U; ++k) {
+    size_t bit = 0U + (k * 8U);
+    out_cell[bit >> 6U] |= ((uint64_t)in->key_ch[k]) << (bit & 63U);
+  }
   out_cell[3] |= ((uint64_t)in->pad_u8[0]) << 48U;
   out_cell[3] |= ((uint64_t)in->pad_u8[1]) << 56U;
-  out_cell[4] |= ((uint64_t)in->name_ch[0]);
-  out_cell[4] |= ((uint64_t)in->name_ch[1]) << 8U;
-  out_cell[4] |= ((uint64_t)in->name_ch[2]) << 16U;
-  out_cell[4] |= ((uint64_t)in->name_ch[3]) << 24U;
-  out_cell[4] |= ((uint64_t)in->name_ch[4]) << 32U;
-  out_cell[4] |= ((uint64_t)in->name_ch[5]) << 40U;
-  out_cell[4] |= ((uint64_t)in->name_ch[6]) << 48U;
-  out_cell[4] |= ((uint64_t)in->name_ch[7]) << 56U;
-  out_cell[5] |= ((uint64_t)in->name_ch[8]);
-  out_cell[5] |= ((uint64_t)in->name_ch[9]) << 8U;
-  out_cell[5] |= ((uint64_t)in->name_ch[10]) << 16U;
-  out_cell[5] |= ((uint64_t)in->name_ch[11]) << 24U;
-  out_cell[5] |= ((uint64_t)in->name_ch[12]) << 32U;
-  out_cell[5] |= ((uint64_t)in->name_ch[13]) << 40U;
-  out_cell[5] |= ((uint64_t)in->name_ch[14]) << 48U;
-  out_cell[5] |= ((uint64_t)in->name_ch[15]) << 56U;
-  out_cell[6] |= ((uint64_t)in->name_ch[16]);
-  out_cell[6] |= ((uint64_t)in->name_ch[17]) << 8U;
-  out_cell[6] |= ((uint64_t)in->name_ch[18]) << 16U;
-  out_cell[6] |= ((uint64_t)in->name_ch[19]) << 24U;
-  out_cell[6] |= ((uint64_t)in->name_ch[20]) << 32U;
-  out_cell[6] |= ((uint64_t)in->name_ch[21]) << 40U;
-  out_cell[6] |= ((uint64_t)in->name_ch[22]) << 48U;
-  out_cell[6] |= ((uint64_t)in->name_ch[23]) << 56U;
+  for (size_t k = 0U; k < 24U; ++k) {
+    size_t bit = 256U + (k * 8U);
+    out_cell[bit >> 6U] |= ((uint64_t)in->name_ch[k]) << (bit & 63U);
+  }
   out_cell[7] |= ((uint64_t)in->pad_tail);
 }
 
 static inline void lex_flow_arena_geom_unpack(const flow_cell cell, lex_geom_cell_t *out) {
   if (!out) { return; }
-  out->key_ch[0] = (uint8_t)((cell[0] >> 0U) & 255ULL);
-  out->key_ch[1] = (uint8_t)((cell[0] >> 8U) & 255ULL);
-  out->key_ch[2] = (uint8_t)((cell[0] >> 16U) & 255ULL);
-  out->key_ch[3] = (uint8_t)((cell[0] >> 24U) & 255ULL);
-  out->key_ch[4] = (uint8_t)((cell[0] >> 32U) & 255ULL);
-  out->key_ch[5] = (uint8_t)((cell[0] >> 40U) & 255ULL);
-  out->key_ch[6] = (uint8_t)((cell[0] >> 48U) & 255ULL);
-  out->key_ch[7] = (uint8_t)((cell[0] >> 56U) & 255ULL);
-  out->key_ch[8] = (uint8_t)((cell[1] >> 0U) & 255ULL);
-  out->key_ch[9] = (uint8_t)((cell[1] >> 8U) & 255ULL);
-  out->key_ch[10] = (uint8_t)((cell[1] >> 16U) & 255ULL);
-  out->key_ch[11] = (uint8_t)((cell[1] >> 24U) & 255ULL);
-  out->key_ch[12] = (uint8_t)((cell[1] >> 32U) & 255ULL);
-  out->key_ch[13] = (uint8_t)((cell[1] >> 40U) & 255ULL);
-  out->key_ch[14] = (uint8_t)((cell[1] >> 48U) & 255ULL);
-  out->key_ch[15] = (uint8_t)((cell[1] >> 56U) & 255ULL);
-  out->key_ch[16] = (uint8_t)((cell[2] >> 0U) & 255ULL);
-  out->key_ch[17] = (uint8_t)((cell[2] >> 8U) & 255ULL);
-  out->key_ch[18] = (uint8_t)((cell[2] >> 16U) & 255ULL);
-  out->key_ch[19] = (uint8_t)((cell[2] >> 24U) & 255ULL);
-  out->key_ch[20] = (uint8_t)((cell[2] >> 32U) & 255ULL);
-  out->key_ch[21] = (uint8_t)((cell[2] >> 40U) & 255ULL);
-  out->key_ch[22] = (uint8_t)((cell[2] >> 48U) & 255ULL);
-  out->key_ch[23] = (uint8_t)((cell[2] >> 56U) & 255ULL);
-  out->key_ch[24] = (uint8_t)((cell[3] >> 0U) & 255ULL);
-  out->key_ch[25] = (uint8_t)((cell[3] >> 8U) & 255ULL);
-  out->key_ch[26] = (uint8_t)((cell[3] >> 16U) & 255ULL);
-  out->key_ch[27] = (uint8_t)((cell[3] >> 24U) & 255ULL);
-  out->key_ch[28] = (uint8_t)((cell[3] >> 32U) & 255ULL);
-  out->key_ch[29] = (uint8_t)((cell[3] >> 40U) & 255ULL);
+  for (size_t k = 0U; k < 30U; ++k) {
+    size_t bit = 0U + (k * 8U);
+    out->key_ch[k] = (uint8_t)((cell[bit >> 6U] >> (bit & 63U)) & 255ULL);
+  }
   out->pad_u8[0] = (uint8_t)((cell[3] >> 48U) & 255ULL);
   out->pad_u8[1] = (uint8_t)((cell[3] >> 56U) & 255ULL);
-  out->name_ch[0] = (uint8_t)((cell[4] >> 0U) & 255ULL);
-  out->name_ch[1] = (uint8_t)((cell[4] >> 8U) & 255ULL);
-  out->name_ch[2] = (uint8_t)((cell[4] >> 16U) & 255ULL);
-  out->name_ch[3] = (uint8_t)((cell[4] >> 24U) & 255ULL);
-  out->name_ch[4] = (uint8_t)((cell[4] >> 32U) & 255ULL);
-  out->name_ch[5] = (uint8_t)((cell[4] >> 40U) & 255ULL);
-  out->name_ch[6] = (uint8_t)((cell[4] >> 48U) & 255ULL);
-  out->name_ch[7] = (uint8_t)((cell[4] >> 56U) & 255ULL);
-  out->name_ch[8] = (uint8_t)((cell[5] >> 0U) & 255ULL);
-  out->name_ch[9] = (uint8_t)((cell[5] >> 8U) & 255ULL);
-  out->name_ch[10] = (uint8_t)((cell[5] >> 16U) & 255ULL);
-  out->name_ch[11] = (uint8_t)((cell[5] >> 24U) & 255ULL);
-  out->name_ch[12] = (uint8_t)((cell[5] >> 32U) & 255ULL);
-  out->name_ch[13] = (uint8_t)((cell[5] >> 40U) & 255ULL);
-  out->name_ch[14] = (uint8_t)((cell[5] >> 48U) & 255ULL);
-  out->name_ch[15] = (uint8_t)((cell[5] >> 56U) & 255ULL);
-  out->name_ch[16] = (uint8_t)((cell[6] >> 0U) & 255ULL);
-  out->name_ch[17] = (uint8_t)((cell[6] >> 8U) & 255ULL);
-  out->name_ch[18] = (uint8_t)((cell[6] >> 16U) & 255ULL);
-  out->name_ch[19] = (uint8_t)((cell[6] >> 24U) & 255ULL);
-  out->name_ch[20] = (uint8_t)((cell[6] >> 32U) & 255ULL);
-  out->name_ch[21] = (uint8_t)((cell[6] >> 40U) & 255ULL);
-  out->name_ch[22] = (uint8_t)((cell[6] >> 48U) & 255ULL);
-  out->name_ch[23] = (uint8_t)((cell[6] >> 56U) & 255ULL);
+  for (size_t k = 0U; k < 24U; ++k) {
+    size_t bit = 256U + (k * 8U);
+    out->name_ch[k] = (uint8_t)((cell[bit >> 6U] >> (bit & 63U)) & 255ULL);
+  }
   out->pad_tail = (uint64_t)((cell[7] >> 0U));
 }
 
@@ -290,124 +168,28 @@ FLOW_SCHEMA_STATIC_ASSERT64(lex_scar_cell_t);
 static inline void lex_flow_arena_scar_pack(flow_cell out_cell, const lex_scar_cell_t *in) {
   for (size_t i = 0U; i < 8U; ++i) { out_cell[i] = UINT64_C(0); }
   if (!in) { return; }
-  out_cell[0] |= ((uint64_t)in->surface[0]);
-  out_cell[0] |= ((uint64_t)in->surface[1]) << 8U;
-  out_cell[0] |= ((uint64_t)in->surface[2]) << 16U;
-  out_cell[0] |= ((uint64_t)in->surface[3]) << 24U;
-  out_cell[0] |= ((uint64_t)in->surface[4]) << 32U;
-  out_cell[0] |= ((uint64_t)in->surface[5]) << 40U;
-  out_cell[0] |= ((uint64_t)in->surface[6]) << 48U;
-  out_cell[0] |= ((uint64_t)in->surface[7]) << 56U;
-  out_cell[1] |= ((uint64_t)in->surface[8]);
-  out_cell[1] |= ((uint64_t)in->surface[9]) << 8U;
-  out_cell[1] |= ((uint64_t)in->surface[10]) << 16U;
-  out_cell[1] |= ((uint64_t)in->surface[11]) << 24U;
-  out_cell[1] |= ((uint64_t)in->surface[12]) << 32U;
-  out_cell[1] |= ((uint64_t)in->surface[13]) << 40U;
-  out_cell[1] |= ((uint64_t)in->surface[14]) << 48U;
-  out_cell[1] |= ((uint64_t)in->surface[15]) << 56U;
-  out_cell[2] |= ((uint64_t)in->surface[16]);
-  out_cell[2] |= ((uint64_t)in->surface[17]) << 8U;
-  out_cell[2] |= ((uint64_t)in->surface[18]) << 16U;
-  out_cell[2] |= ((uint64_t)in->surface[19]) << 24U;
-  out_cell[2] |= ((uint64_t)in->surface[20]) << 32U;
-  out_cell[2] |= ((uint64_t)in->surface[21]) << 40U;
-  out_cell[2] |= ((uint64_t)in->surface[22]) << 48U;
-  out_cell[2] |= ((uint64_t)in->surface[23]) << 56U;
-  out_cell[3] |= ((uint64_t)in->surface[24]);
-  out_cell[3] |= ((uint64_t)in->surface[25]) << 8U;
-  out_cell[3] |= ((uint64_t)in->surface[26]) << 16U;
-  out_cell[3] |= ((uint64_t)in->surface[27]) << 24U;
-  out_cell[3] |= ((uint64_t)in->surface[28]) << 32U;
-  out_cell[3] |= ((uint64_t)in->surface[29]) << 40U;
-  out_cell[3] |= ((uint64_t)in->surface[30]) << 48U;
-  out_cell[3] |= ((uint64_t)in->surface[31]) << 56U;
-  out_cell[4] |= ((uint64_t)in->bopo_keys[0]);
-  out_cell[4] |= ((uint64_t)in->bopo_keys[1]) << 8U;
-  out_cell[4] |= ((uint64_t)in->bopo_keys[2]) << 16U;
-  out_cell[4] |= ((uint64_t)in->bopo_keys[3]) << 24U;
-  out_cell[4] |= ((uint64_t)in->bopo_keys[4]) << 32U;
-  out_cell[4] |= ((uint64_t)in->bopo_keys[5]) << 40U;
-  out_cell[4] |= ((uint64_t)in->bopo_keys[6]) << 48U;
-  out_cell[4] |= ((uint64_t)in->bopo_keys[7]) << 56U;
-  out_cell[5] |= ((uint64_t)in->bopo_keys[8]);
-  out_cell[5] |= ((uint64_t)in->bopo_keys[9]) << 8U;
-  out_cell[5] |= ((uint64_t)in->bopo_keys[10]) << 16U;
-  out_cell[5] |= ((uint64_t)in->bopo_keys[11]) << 24U;
-  out_cell[5] |= ((uint64_t)in->bopo_keys[12]) << 32U;
-  out_cell[5] |= ((uint64_t)in->bopo_keys[13]) << 40U;
-  out_cell[5] |= ((uint64_t)in->bopo_keys[14]) << 48U;
-  out_cell[5] |= ((uint64_t)in->bopo_keys[15]) << 56U;
-  out_cell[6] |= ((uint64_t)in->bopo_keys[16]);
-  out_cell[6] |= ((uint64_t)in->bopo_keys[17]) << 8U;
-  out_cell[6] |= ((uint64_t)in->bopo_keys[18]) << 16U;
-  out_cell[6] |= ((uint64_t)in->bopo_keys[19]) << 24U;
-  out_cell[6] |= ((uint64_t)in->bopo_keys[20]) << 32U;
-  out_cell[6] |= ((uint64_t)in->bopo_keys[21]) << 40U;
-  out_cell[6] |= ((uint64_t)in->bopo_keys[22]) << 48U;
-  out_cell[6] |= ((uint64_t)in->bopo_keys[23]) << 56U;
+  for (size_t k = 0U; k < 32U; ++k) {
+    size_t bit = 0U + (k * 8U);
+    out_cell[bit >> 6U] |= ((uint64_t)in->surface[k]) << (bit & 63U);
+  }
+  for (size_t k = 0U; k < 24U; ++k) {
+    size_t bit = 256U + (k * 8U);
+    out_cell[bit >> 6U] |= ((uint64_t)in->bopo_keys[k]) << (bit & 63U);
+  }
   out_cell[7] |= ((uint64_t)in->count_u32);
   out_cell[7] |= ((uint64_t)in->ctx_mask_u32) << 32U;
 }
 
 static inline void lex_flow_arena_scar_unpack(const flow_cell cell, lex_scar_cell_t *out) {
   if (!out) { return; }
-  out->surface[0] = (uint8_t)((cell[0] >> 0U) & 255ULL);
-  out->surface[1] = (uint8_t)((cell[0] >> 8U) & 255ULL);
-  out->surface[2] = (uint8_t)((cell[0] >> 16U) & 255ULL);
-  out->surface[3] = (uint8_t)((cell[0] >> 24U) & 255ULL);
-  out->surface[4] = (uint8_t)((cell[0] >> 32U) & 255ULL);
-  out->surface[5] = (uint8_t)((cell[0] >> 40U) & 255ULL);
-  out->surface[6] = (uint8_t)((cell[0] >> 48U) & 255ULL);
-  out->surface[7] = (uint8_t)((cell[0] >> 56U) & 255ULL);
-  out->surface[8] = (uint8_t)((cell[1] >> 0U) & 255ULL);
-  out->surface[9] = (uint8_t)((cell[1] >> 8U) & 255ULL);
-  out->surface[10] = (uint8_t)((cell[1] >> 16U) & 255ULL);
-  out->surface[11] = (uint8_t)((cell[1] >> 24U) & 255ULL);
-  out->surface[12] = (uint8_t)((cell[1] >> 32U) & 255ULL);
-  out->surface[13] = (uint8_t)((cell[1] >> 40U) & 255ULL);
-  out->surface[14] = (uint8_t)((cell[1] >> 48U) & 255ULL);
-  out->surface[15] = (uint8_t)((cell[1] >> 56U) & 255ULL);
-  out->surface[16] = (uint8_t)((cell[2] >> 0U) & 255ULL);
-  out->surface[17] = (uint8_t)((cell[2] >> 8U) & 255ULL);
-  out->surface[18] = (uint8_t)((cell[2] >> 16U) & 255ULL);
-  out->surface[19] = (uint8_t)((cell[2] >> 24U) & 255ULL);
-  out->surface[20] = (uint8_t)((cell[2] >> 32U) & 255ULL);
-  out->surface[21] = (uint8_t)((cell[2] >> 40U) & 255ULL);
-  out->surface[22] = (uint8_t)((cell[2] >> 48U) & 255ULL);
-  out->surface[23] = (uint8_t)((cell[2] >> 56U) & 255ULL);
-  out->surface[24] = (uint8_t)((cell[3] >> 0U) & 255ULL);
-  out->surface[25] = (uint8_t)((cell[3] >> 8U) & 255ULL);
-  out->surface[26] = (uint8_t)((cell[3] >> 16U) & 255ULL);
-  out->surface[27] = (uint8_t)((cell[3] >> 24U) & 255ULL);
-  out->surface[28] = (uint8_t)((cell[3] >> 32U) & 255ULL);
-  out->surface[29] = (uint8_t)((cell[3] >> 40U) & 255ULL);
-  out->surface[30] = (uint8_t)((cell[3] >> 48U) & 255ULL);
-  out->surface[31] = (uint8_t)((cell[3] >> 56U) & 255ULL);
-  out->bopo_keys[0] = (uint8_t)((cell[4] >> 0U) & 255ULL);
-  out->bopo_keys[1] = (uint8_t)((cell[4] >> 8U) & 255ULL);
-  out->bopo_keys[2] = (uint8_t)((cell[4] >> 16U) & 255ULL);
-  out->bopo_keys[3] = (uint8_t)((cell[4] >> 24U) & 255ULL);
-  out->bopo_keys[4] = (uint8_t)((cell[4] >> 32U) & 255ULL);
-  out->bopo_keys[5] = (uint8_t)((cell[4] >> 40U) & 255ULL);
-  out->bopo_keys[6] = (uint8_t)((cell[4] >> 48U) & 255ULL);
-  out->bopo_keys[7] = (uint8_t)((cell[4] >> 56U) & 255ULL);
-  out->bopo_keys[8] = (uint8_t)((cell[5] >> 0U) & 255ULL);
-  out->bopo_keys[9] = (uint8_t)((cell[5] >> 8U) & 255ULL);
-  out->bopo_keys[10] = (uint8_t)((cell[5] >> 16U) & 255ULL);
-  out->bopo_keys[11] = (uint8_t)((cell[5] >> 24U) & 255ULL);
-  out->bopo_keys[12] = (uint8_t)((cell[5] >> 32U) & 255ULL);
-  out->bopo_keys[13] = (uint8_t)((cell[5] >> 40U) & 255ULL);
-  out->bopo_keys[14] = (uint8_t)((cell[5] >> 48U) & 255ULL);
-  out->bopo_keys[15] = (uint8_t)((cell[5] >> 56U) & 255ULL);
-  out->bopo_keys[16] = (uint8_t)((cell[6] >> 0U) & 255ULL);
-  out->bopo_keys[17] = (uint8_t)((cell[6] >> 8U) & 255ULL);
-  out->bopo_keys[18] = (uint8_t)((cell[6] >> 16U) & 255ULL);
-  out->bopo_keys[19] = (uint8_t)((cell[6] >> 24U) & 255ULL);
-  out->bopo_keys[20] = (uint8_t)((cell[6] >> 32U) & 255ULL);
-  out->bopo_keys[21] = (uint8_t)((cell[6] >> 40U) & 255ULL);
-  out->bopo_keys[22] = (uint8_t)((cell[6] >> 48U) & 255ULL);
-  out->bopo_keys[23] = (uint8_t)((cell[6] >> 56U) & 255ULL);
+  for (size_t k = 0U; k < 32U; ++k) {
+    size_t bit = 0U + (k * 8U);
+    out->surface[k] = (uint8_t)((cell[bit >> 6U] >> (bit & 63U)) & 255ULL);
+  }
+  for (size_t k = 0U; k < 24U; ++k) {
+    size_t bit = 256U + (k * 8U);
+    out->bopo_keys[k] = (uint8_t)((cell[bit >> 6U] >> (bit & 63U)) & 255ULL);
+  }
   out->count_u32 = (uint32_t)((cell[7] >> 0U) & 4294967295ULL);
   out->ctx_mask_u32 = (uint32_t)((cell[7] >> 32U) & 4294967295ULL);
 }

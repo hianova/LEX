@@ -9,7 +9,7 @@ LEANCHECKER ?= $(shell command -v leanchecker || echo $(HOME)/.elan/bin/leanchec
 CARGO     ?= cargo
 
 GPR_FLAGS := -std=c17 -O2 -ffreestanding -fno-builtin -fno-stack-protector -mgeneral-regs-only -fno-jump-tables -mstack-probe-size=65536 -Wall -Wextra -Werror -Wpedantic -Wconversion -Iinclude -I$(FLOW_DIR)/core -I$(FLOW_DIR)/sdk
-WASM_FLAGS:= --target=wasm32 -O3 -std=c17 -ffreestanding -nostdlib -fno-builtin -Wall -Wextra -Werror -Wpedantic -Wconversion -Iinclude -I$(FLOW_DIR)/sdk
+WASM_FLAGS:= --target=wasm32 -O3 -std=c17 -ffreestanding -nostdlib -fno-builtin -Wall -Wextra -Werror -Wpedantic -Wconversion -Iinclude -I$(FLOW_DIR)/core -I$(FLOW_DIR)/sdk
 
 C_CORE    := csrc/lex_geom_ring0.c csrc/lex_sound_ring0.c csrc/lex_ppm.c csrc/lex_time.c csrc/lex_bopomofo.c csrc/lex_viterbi.c csrc/lex_core.c
 WASM_SRCS := wasm_geom:lex_geom_ring0 wasm_sound:lex_sound_ring0 lex_ppm:lex_ppm lex_time:lex_time lex_bopomofo:lex_bopomofo lex_viterbi:lex_viterbi lex_core:lex_core lex_wasm:lex_wasm
