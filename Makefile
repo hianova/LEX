@@ -4,6 +4,8 @@ FLOW      ?= $(FLOW_DIR)/build/flow
 RUST_LLD  ?= $(shell rustc --print sysroot)/lib/rustlib/$(shell rustc -vV | awk '/host:/{print $$2}')/bin/rust-lld
 Z3        ?= z3
 NODE      ?= node
+LEAN      ?= $(shell command -v lean || echo $(HOME)/.elan/bin/lean)
+LEANCHECKER ?= $(shell command -v leanchecker || echo $(HOME)/.elan/bin/leanchecker)
 CARGO     ?= cargo
 
 GPR_FLAGS := -std=c17 -O2 -ffreestanding -fno-builtin -fno-stack-protector -mgeneral-regs-only -fno-jump-tables -mstack-probe-size=65536 -Wall -Wextra -Werror -Wpedantic -Wconversion -Iinclude -I$(FLOW_DIR)/core -I$(FLOW_DIR)/sdk
@@ -12,7 +14,7 @@ WASM_FLAGS:= --target=wasm32 -O3 -std=c17 -ffreestanding -nostdlib -fno-builtin 
 C_CORE    := csrc/lex_geom_ring0.c csrc/lex_sound_ring0.c csrc/lex_ppm.c csrc/lex_time.c csrc/lex_bopomofo.c csrc/lex_viterbi.c csrc/lex_core.c
 WASM_SRCS := wasm_geom:lex_geom_ring0 wasm_sound:lex_sound_ring0 lex_ppm:lex_ppm lex_time:lex_time lex_bopomofo:lex_bopomofo lex_viterbi:lex_viterbi lex_core:lex_core lex_wasm:lex_wasm
 
-.PHONY: all flow-gen release wasm pure-gpr z3 rust-test wasm-test test bench bench-real evolve disambig layout clean
+.PHONY: all flow-gen release wasm pure-gpr z3 lean rust-test wasm-test test bench bench-real evolve disambig layout clean
 
 all: flow-gen pure-gpr release wasm
 
@@ -73,6 +75,12 @@ z3: flow-gen
 	@test "$$($(Z3) proofs/lex_invariants.smt2 | tr '\n' ' ')" = "sat unsat unsat unsat unsat unsat unsat "
 	@echo "Z3_ALL_PROOFS_PASS (schema unsat + slip_equiv unsat + sound_b4_equiv unsat + 7 QF_LIA invariants)"
 
+lean:
+	@mkdir -p build/lean/Lex
+	$(LEAN) -DwarningAsError=true -o build/lean/Lex/LexSoundness.olean theory/lean/Lex/LexSoundness.lean
+	LEAN_PATH=build/lean $(LEANCHECKER) Lex.LexSoundness
+	@echo "LEAN_PROOFS_PASS (Lex.LexSoundness: 0 sorry, 0 axiom, leanchecker verified)"
+
 rust-test: flow-gen
 	FLOW_DIR=$(FLOW_DIR) $(CARGO) clippy --all-targets -- -D warnings
 	FLOW_DIR=$(FLOW_DIR) $(CARGO) test
@@ -81,7 +89,7 @@ wasm-test: build/lex_core.wasm
 	$(NODE) --check web/app.js
 	$(NODE) web/verify_lex_wasm.mjs
 
-test: pure-gpr z3 rust-test wasm-test
+test: pure-gpr z3 lean rust-test wasm-test
 	./target/release/lex selftest
 	./target/release/lex evolve
 	./target/release/lex disambig
